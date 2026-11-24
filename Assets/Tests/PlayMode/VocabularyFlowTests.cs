@@ -352,9 +352,9 @@ namespace XRDiscovery.Vocabulary.Tests
                 .ToDictionary(button => button.name);
             var backdrop = app.View.Canvas.transform.Find("MenuBackground");
             Assert.That(backdrop, Is.Not.Null);
-            var backgroundCanvas = backdrop.GetComponent<Canvas>();
             var backgroundImage = backdrop.GetComponent<UnityEngine.UI.Image>();
-            Assert.That(backgroundCanvas.sortingOrder, Is.LessThan(app.View.Canvas.sortingOrder));
+            Assert.That(backdrop.GetComponent<Canvas>(), Is.Null);
+            Assert.That(backdrop.GetSiblingIndex(), Is.LessThan(app.View.Page.GetSiblingIndex()));
             Assert.That(backgroundImage.color.a, Is.EqualTo(1f));
             var japanese = app.View.Page.Find("JapaneseWord").gameObject;
             Assert.That(japanese.activeSelf, Is.False);
@@ -393,7 +393,6 @@ namespace XRDiscovery.Vocabulary.Tests
                 Assert.That(Button(control.Key), Is.SameAs(control.Value), "Study must retain " + control.Key);
             Assert.That(app.View.Canvas.transform.Find("MenuBackground"), Is.SameAs(backdrop));
             Assert.That(backgroundImage.enabled, Is.True);
-            Assert.That(backgroundCanvas.enabled, Is.True);
             Click("Back");
             Assert.That(app.Screen, Is.EqualTo(VocabularyScreen.SetDetails));
             Click("Back");

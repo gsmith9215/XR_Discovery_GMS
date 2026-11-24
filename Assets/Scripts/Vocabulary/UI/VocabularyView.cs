@@ -45,13 +45,9 @@ namespace XRDiscovery.Vocabulary
             rect.sizeDelta = new Vector2(1200, 900);
             rect.localScale = Vector3.one * .0013f;
             root.GetComponent<UnityEngine.UI.CanvasScaler>().dynamicPixelsPerUnit = 2;
-            // Keep the static backdrop out of the batch rebuilt by button tint/text changes.
-            // A small depth separation also avoids coplanar transparent surfaces in stereo.
+            // Draw the backdrop first on the same canvas so stereo rendering cannot
+            // alternate between closely layered transparent canvases.
             var backdrop = Rect("MenuBackground", rect, Vector2.zero, Vector2.one);
-            backdrop.localPosition = Vector3.forward * 2;
-            var backdropCanvas = backdrop.gameObject.AddComponent<Canvas>();
-            backdropCanvas.overrideSorting = true;
-            backdropCanvas.sortingOrder = Canvas.sortingOrder - 1;
             background = backdrop.gameObject.AddComponent<UnityEngine.UI.Image>();
             RoundedUiSprite.Apply(background, true);
             background.color = Surface;

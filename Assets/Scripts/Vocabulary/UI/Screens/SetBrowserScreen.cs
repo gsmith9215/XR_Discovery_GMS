@@ -45,7 +45,7 @@ namespace XRDiscovery.Vocabulary
         {
             screens.Header(choice.Name, back, centerTitle: true);
             view.Text("SetType", (choice.Custom ? "MY CUSTOM SET" : "PREMADE SET") + "  ·  " + entries.Length + " items", 48, 125, 1104, 35, 29, VocabularyView.Muted);
-            view.ScrollArea("Preview", 48, 145, 1104, purpose == BrowsePurpose.Manage ? 470 : 450, out var content);
+            view.ScrollArea("Preview", 48, 145, 1104, purpose == BrowsePurpose.Manage ? 445 : 450, out var content);
             const float rowHeight = 52;
             const float verticalPadding = 12;
             content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,
@@ -62,8 +62,8 @@ namespace XRDiscovery.Vocabulary
 
             if (purpose == BrowsePurpose.Manage)
             {
-                view.Button("EditSet", "Edit items / rename", 48, 610, 530, 75, edit, true);
-                view.Button("DuplicateSet", "Duplicate as a new set", 622, 610, 530, 75, duplicate);
+                view.Button("EditSet", "Edit items / rename", 48, 620, 530, 75, edit, true);
+                view.Button("DuplicateSet", "Duplicate as a new set", 622, 620, 530, 75, duplicate);
                 view.Button("DeleteSet", "Delete set", 48, 725, 530, 65, delete);
             }
             else
