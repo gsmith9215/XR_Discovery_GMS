@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 6117277401659820850}
   - component: {fileID: 1874562907918831660}
   - component: {fileID: 1750912641881901349}
+  - component: {fileID: 3475884307278841713}
   m_Layer: 0
   m_Name: BoxVisual
   m_TagString: Untagged
@@ -90,6 +91,20 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &3475884307278841713
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2894850112516876396}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 424868a2878ee7f4e8e5baa343f1b8f4, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: XRDiscovery.Game::XRDiscovery.Vocabulary.VocabularyGlassBreak
+  shards: {fileID: 4300000, guid: d1a1db07c436bcb49b7697a938c16ea1, type: 2}
+  glass: {fileID: 2100000, guid: ffeca082ea000bd4587539d743529941, type: 2}
 --- !u!1 &9095323846194838493
 GameObject:
   m_ObjectHideFlags: 0

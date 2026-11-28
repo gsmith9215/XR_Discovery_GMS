@@ -860,25 +860,164 @@ namespace XRDiscovery.Vocabulary.Tests
             Assert.That(viewport.y, Is.InRange(0f, 1f), "The object must not spawn above the player's field of view.");
         }
 
+        [UnityTest]
+        [Category("HitFeedback")]
+        public IEnumerator TruckCorrectHammerHitShatters()
+        {
+            var truck = app.Library.Entries.Single(entry => entry.ResourcePath == "VocabularyBoxes/Traffic/Truck");
+            var other = app.Library.Entries.First(entry => entry.Prompt != truck.Prompt && entry.Name != truck.Name);
+            var hammer = CreateFeedbackTestHammer();
+            for (int repeat = 0; repeat < 3; repeat++)
+            {
+                app.StartTest("Truck", new[] { truck.Id, other.Id });
+                while (!app.Session.IsRoundComplete)
+                    yield return Answer(app.Session.CurrentQuestion.TargetId == truck.Id, hammer, truck.Id);
+                Assert.That(app.Session.CorrectCount, Is.EqualTo(1));
+                Assert.That(app.Session.AnsweredCount, Is.EqualTo(2));
+            }
+        }
+
+        [UnityTest]
+        [Category("HitFeedback")]
+        [Timeout(300000)] // 142 real-time question/feedback cycles exceed Unity's default three minutes.
+        public IEnumerator EveryCatalogCorrectPhysicalHammerHitShatters()
+        {
+            var hammer = CreateFeedbackTestHammer();
+            app.StartTest("All vocabulary", app.Library.AllItemIds);
+            while (!app.Session.IsRoundComplete)
+                yield return Answer(true, hammer);
+            Assert.That(app.Session.CorrectCount, Is.EqualTo(app.Library.Entries.Count));
+            Assert.That(app.Screen, Is.EqualTo(VocabularyScreen.Results));
+        }
+
+        [UnityTest]
+        [Category("HitFeedback")]
+        [Timeout(300000)]
+        public IEnumerator EveryCatalogIncorrectPhysicalHammerHitShatters()
+        {
+            var hammer = CreateFeedbackTestHammer();
+            var remaining = app.Library.Entries.ToList();
+            var hitIds = new HashSet<string>();
+            while (remaining.Count > 0)
+            {
+                var first = remaining[0];
+                var second = remaining.FirstOrDefault(entry => entry.Prompt != first.Prompt && entry.Name != first.Name) ??
+                    app.Library.Entries.First(entry => entry.Prompt != first.Prompt && entry.Name != first.Name);
+                // Selected-set distractors guarantee both objects appear, regardless of question order.
+                app.StartTest("Incorrect feedback", new[] { first.Id, second.Id });
+                while (!app.Session.IsRoundComplete)
+                {
+                    string choice = app.Session.CurrentQuestion.TargetId == first.Id ? second.Id : first.Id;
+                    yield return Answer(false, hammer, choice);
+                    hitIds.Add(choice);
+                }
+                Assert.That(app.Session.CorrectCount, Is.Zero);
+                Assert.That(app.Session.AnsweredCount, Is.EqualTo(2));
+                remaining.Remove(first);
+                remaining.Remove(second);
+            }
+            Assert.That(hitIds, Is.EquivalentTo(app.Library.AllItemIds));
+        }
+
+        private Rigidbody CreateFeedbackTestHammer()
+        {
+            var hammer = new GameObject("Feedback test hammer");
+            hammer.transform.SetParent(host.transform);
+            hammer.transform.position = Vector3.up * 10f;
+            var trigger = hammer.AddComponent<SphereCollider>();
+            trigger.isTrigger = true;
+            trigger.radius = .025f;
+            var body = hammer.AddComponent<Rigidbody>();
+            body.isKinematic = true;
+            body.useGravity = false;
+            var logger = hammer.AddComponent<HammerHitLogger>();
+            typeof(HammerHitLogger).GetField("spawner",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .SetValue(logger, spawner);
+            return body;
+        }
+
+        [UnityTest]
+        [Category("HitFeedback")]
+        public IEnumerator EveryCatalogBoxPlaysBothGlassAnimations()
+        {
+            // Exercise the actual resource prefabs, including boxes with independently authored shells.
+            const int batchSize = 12;
+            var entries = app.Library.Entries;
+            var failures = new List<string>();
+            var properties = new MaterialPropertyBlock();
+            foreach (bool correct in new[] { false, true })
+            {
+                for (int start = 0; start < entries.Count; start += batchSize)
+                {
+                    var batch = entries.Skip(start).Take(batchSize).ToArray();
+                    spawner.ShowItems(batch, true);
+                    var shells = spawner.ActiveObjects.Select(box =>
+                        box.transform.Find("BoxVisual").GetComponent<MeshRenderer>()).ToArray();
+                    var originalMeshes = shells.Select(shell => shell.GetComponent<MeshFilter>().sharedMesh).ToArray();
+                    foreach (var entry in batch)
+                        spawner.ShowAnswerFeedback(entry.Id, correct);
+
+                    var observedFlight = new bool[batch.Length];
+                    float deadline = Time.realtimeSinceStartup + 2f;
+                    do
+                    {
+                        yield return null;
+                        for (int i = 0; i < shells.Length; i++)
+                        {
+                            var shell = shells[i];
+                            if (observedFlight[i] || !shell.enabled) continue;
+                            shell.GetPropertyBlock(properties);
+                            var color = properties.GetColor("_BaseColor");
+                            float flight = properties.GetFloat("_Flight");
+                            observedFlight[i] = shell.sharedMaterial.shader.name == "XR Discovery/Vocabulary Glass Shards" &&
+                                shell.GetComponent<MeshFilter>().sharedMesh != originalMeshes[i] &&
+                                flight > 0f && flight < 1f && properties.GetFloat("_Burst") == (correct ? 1f : 0f) &&
+                                (correct ? color.g > color.r : color.r > color.g);
+                        }
+                    } while (Time.realtimeSinceStartup < deadline && shells.Any(shell => shell.enabled));
+                    for (int i = 0; i < shells.Length; i++)
+                        if (!observedFlight[i] || shells[i].enabled)
+                            failures.Add(batch[i].Name + (correct ? " (green burst)" : " (red break)"));
+                }
+            }
+            Assert.That(failures, Is.Empty, string.Join(", ", failures));
+        }
+
         private string[] FourDistinctTargets() => app.Library.Entries
             .GroupBy(entry => entry.Prompt).Select(group => group.First().Id).Take(4).ToArray();
 
-        private IEnumerator Answer(bool correct)
+        private IEnumerator Answer(bool correct, Rigidbody hammer = null, string choiceId = null)
         {
             TestQuestion question = app.Session.CurrentQuestion;
             Assert.That(spawner.ActiveObjects.Count, Is.EqualTo(question.ChoiceIds.Count));
             Assert.That(question.ChoiceIds.Count, Is.EqualTo(3));
-            int choice = question.ChoiceIds.ToList().FindIndex(id => correct ? id == question.TargetId : id != question.TargetId);
+            int choice = question.ChoiceIds.ToList().FindIndex(id => choiceId != null ? id == choiceId :
+                correct ? id == question.TargetId : id != question.TargetId);
             Assert.That(choice, Is.GreaterThanOrEqualTo(0));
+            string context = app.Library.Get(question.ChoiceIds[choice]).Name + (correct ? " (correct)" : " (incorrect)");
             Collider collider = spawner.ActiveObjects[choice].GetComponent<Collider>();
             Assert.That(collider, Is.Not.Null);
             var shell = spawner.ActiveObjects[choice].transform.Find("BoxVisual").GetComponent<Renderer>();
-            Color original = shell.sharedMaterial.GetColor("_BaseColor");
+            var intactMaterial = shell.sharedMaterial;
+            Color original = intactMaterial.GetColor("_BaseColor");
             int before = app.Session.AnsweredCount;
+            int correctBefore = app.Session.CorrectCount;
+            if (hammer != null) hammer.position = Vector3.up * 10f;
             yield return new WaitForSecondsRealtime(.4f);
+            if (hammer == null) spawner.SelectBox(collider);
+            else
+            {
+                // Let PhysX deliver OnTriggerEnter to the production HammerHitLogger.
+                hammer.position = collider.bounds.center;
+                float hitDeadline = Time.realtimeSinceStartup + .5f;
+                yield return new WaitUntil(() => app.Session.AnsweredCount > before || Time.realtimeSinceStartup >= hitDeadline);
+            }
+            Assert.That(app.Session.AnsweredCount, Is.EqualTo(before + 1), context + ": Hammer contact must submit the answer.");
+            // A second contact must not score again or restart the animation.
             spawner.SelectBox(collider);
-            spawner.SelectBox(collider);
-            Assert.That(app.Session.AnsweredCount, Is.EqualTo(before + 1));
+            Assert.That(app.Session.AnsweredCount, Is.EqualTo(before + 1), context);
+            Assert.That(app.Session.CorrectCount, Is.EqualTo(correctBefore + (correct ? 1 : 0)), context);
             var feedback = new MaterialPropertyBlock();
             shell.GetPropertyBlock(feedback);
             Color tint = feedback.GetColor("_BaseColor");
@@ -887,7 +1026,18 @@ namespace XRDiscovery.Vocabulary.Tests
             Assert.That(shell.sharedMaterial.GetColor("_BaseColor"), Is.EqualTo(original));
             foreach (var other in spawner.ActiveObjects.Where((box, index) => index != choice))
                 Assert.That(other.transform.Find("BoxVisual").GetComponent<Renderer>().HasPropertyBlock(), Is.False);
-            yield return new WaitForSecondsRealtime(1.2f);
+            float deadline = Time.realtimeSinceStartup + 2f;
+            yield return new WaitUntil(() => shell == null || shell.sharedMaterial != intactMaterial || Time.realtimeSinceStartup >= deadline);
+            Assert.That(shell != null && shell.enabled, Is.True, context + ": The selected shell should switch to visible shards during feedback.");
+            Assert.That(shell.sharedMaterial.shader.name, Is.EqualTo("XR Discovery/Vocabulary Glass Shards"));
+            shell.GetPropertyBlock(feedback);
+            Assert.That(feedback.GetFloat("_Burst"), Is.EqualTo(correct ? 1f : 0f));
+            Assert.That(feedback.GetColor("_BaseColor"), Is.EqualTo(tint));
+            Assert.That(shell.GetComponent<MeshFilter>().sharedMesh.vertexCount, Is.GreaterThan(24));
+            Assert.That(spawner.ActiveObjects[choice].GetComponentsInChildren<Renderer>().Any(r => r != shell && r.enabled), Is.True);
+            deadline = Time.realtimeSinceStartup + 2f;
+            yield return new WaitUntil(() => shell == null || Time.realtimeSinceStartup >= deadline);
+            Assert.That(shell == null, Is.True, context + ": Feedback must finish and release the old question.");
             yield return null;
         }
 

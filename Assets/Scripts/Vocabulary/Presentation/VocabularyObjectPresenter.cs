@@ -112,6 +112,8 @@ public class VocabularyObjectPresenter : MonoBehaviour
         renderer.GetPropertyBlock(properties);
         properties.SetColor(property, color);
         renderer.SetPropertyBlock(properties);
+        if (visual.TryGetComponent(out VocabularyGlassBreak glass))
+            glass.Play(renderer, properties, color, correct);
     }
 
     public void Recenter()
