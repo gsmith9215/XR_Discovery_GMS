@@ -1,3 +1,5 @@
 Builds/XR_Discover_GMS_2026-11-16_v0.5.0.apk filter=lfs diff=lfs merge=lfs -text
-Builds/XR_Discover_GMS_2026-11-16_v0.5.1.apk filter=lfs diff=lfs merge=lfs -text
-Builds/XR_Discover_GMS_2026-11-16_v0.7.0.apk filter=lfs diff=lfs merge=lfs -text
+Builds/XR_Discover_GMS_2026-11-27_v0.5.1.apk filter=lfs diff=lfs merge=lfs -text
+Builds/XR_Discover_GMS_2026-11-27_v0.6.0.apk filter=lfs diff=lfs merge=lfs -text
+Builds/XR_Discover_GMS_2026-11-17_v0.7.0.apk filter=lfs diff=lfs merge=lfs -text
+Builds/XR_Discover_GMS_2026-11-27_v1.0.0.apk filter=lfs diff=lfs merge=lfs -text
