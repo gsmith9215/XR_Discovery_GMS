@@ -15,36 +15,20 @@ namespace XRDiscovery.Vocabulary
         private bool answering;
         private string name;
         private System.Action back;
-        private readonly AudioSource audio;
-        private AudioClip clip;
         public TestSession Session { get; private set; }
 
         public VocabularyTestController(VocabularyApp app)
         {
             this.app = app;
             screen = new TestScreen(app.View, app.Screens);
-            audio = app.gameObject.AddComponent<AudioSource>();
-            audio.playOnAwake = false;
-            audio.spatialBlend = 0;
-            audio.pitch = 1f;
         }
 
-        public void StopAudio() => audio.Stop();
-
-        private void LoadAudio()
-        {
-            StopAudio();
-            string speed = app.GameVoiceSpeedPercent == 100 ? "" : app.GameVoiceSpeedPercent + "/";
-            clip = Resources.Load<AudioClip>("VocabularyAudio/" +
-                (app.JapaneseMaleVoice ? "Male/" : "Female/") + speed + Session.CurrentQuestion.TargetId);
-            audio.clip = clip;
-        }
+        private void LoadAudio() =>
+            app.AudioPlayer.Load(Session.CurrentQuestion.TargetId, app.JapaneseMaleVoice, app.GameVoiceSpeedPercent);
 
         private void PlayAudio()
         {
-            if (app.Screen != VocabularyScreen.Test || answering || clip == null) return;
-            audio.Stop();
-            audio.Play();
+            if (app.Screen == VocabularyScreen.Test && !answering) app.AudioPlayer.Replay();
         }
 
         private void PlayPromptAudio()
@@ -56,13 +40,13 @@ namespace XRDiscovery.Vocabulary
         {
             var target = app.Library.Get(Session.CurrentQuestion.TargetId);
             screen.UpdatePrompt(app.Prompt(target), app.GamePromptMode, app.JapaneseMaleVoice,
-                app.GameVoiceSpeedPercent, clip != null);
+                app.GameVoiceSpeedPercent, app.AudioPlayer.HasRecording);
         }
 
         private void ToggleMode()
         {
             app.GamePromptMode = (TestPromptMode)(((int)app.GamePromptMode + 1) % 3);
-            StopAudio();
+            app.AudioPlayer.Stop();
             RefreshPrompt();
             PlayPromptAudio();
         }
@@ -77,7 +61,7 @@ namespace XRDiscovery.Vocabulary
 
         private void ToggleSpeed()
         {
-            app.GameVoiceSpeedPercent = app.GameVoiceSpeedPercent == 100 ? 75 : app.GameVoiceSpeedPercent == 75 ? 50 : 100;
+            app.GameVoiceSpeedPercent = VocabularyAudioPlayer.NextSpeed(app.GameVoiceSpeedPercent);
             LoadAudio();
             RefreshPrompt();
             PlayPromptAudio();
@@ -103,7 +87,7 @@ namespace XRDiscovery.Vocabulary
             app.Presenter.ShowItems(question.ChoiceIds.Select(app.Library.Get).ToArray(), true);
             LoadAudio();
             screen.Question(name, Session, app.Prompt(app.Library.Get(question.TargetId)), app.GamePromptMode,
-                app.JapaneseMaleVoice, app.GameVoiceSpeedPercent, clip != null,
+                app.JapaneseMaleVoice, app.GameVoiceSpeedPercent, app.AudioPlayer.HasRecording,
                 () => app.Confirm("Leave this test?", "This round's progress will be discarded. Your custom sets are already saved.", Leave, ShowQuestion),
                 app.Recenter, ToggleMode, ToggleVoice, ToggleSpeed, PlayAudio);
             PlayPromptAudio();
@@ -113,19 +97,19 @@ namespace XRDiscovery.Vocabulary
         {
             if (app.Screen != VocabularyScreen.Test || answering || Session == null || Session.IsRoundComplete) return;
             answering = true;
-            StopAudio();
+            app.AudioPlayer.Stop();
             app.Presenter.StopAcceptingHits();
             var question = Session.CurrentQuestion;
             var target = app.Library.Get(question.TargetId);
             bool correct = Session.SubmitAnswer(question.Sequence, id);
             app.Presenter.ShowAnswerFeedback(id, correct);
             screen.Feedback(correct, target);
-            feedback = app.StartCoroutine(AdvanceAfterFeedback());
+            feedback = app.StartCoroutine(AdvanceAfterFeedback(correct));
         }
 
-        private IEnumerator AdvanceAfterFeedback()
+        private IEnumerator AdvanceAfterFeedback(bool correct)
         {
-            yield return new WaitForSecondsRealtime(1.1f);
+            yield return new WaitForSecondsRealtime(VocabularyFeedbackTiming.AnswerSeconds(correct));
             feedback = null;
             ShowQuestion();
         }
@@ -146,11 +130,8 @@ namespace XRDiscovery.Vocabulary
         private void PlayResultAudio(string id)
         {
             if (app.Screen != VocabularyScreen.Results || app.Library.Get(id) == null) return;
-            var voice = app.JapaneseMaleVoice ? "Male/" : "Female/";
-            audio.Stop();
-            audio.clip = Resources.Load<AudioClip>("VocabularyAudio/" + voice + "75/" + id);
-            if (audio.clip == null) return;
-            audio.Play();
+            app.AudioPlayer.Load(id, app.JapaneseMaleVoice, 75);
+            app.AudioPlayer.Replay();
         }
 
         public void NextMissedRound()

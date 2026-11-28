@@ -31,6 +31,7 @@ namespace XRDiscovery.Vocabulary
         public VocabularyView View { get; private set; }
         public TestSession Session => test?.Session;
         public int StudyIndex => study?.Index ?? 0;
+        internal VocabularyAudioPlayer AudioPlayer { get; private set; }
         internal bool JapaneseAudioEnabled { get; set; }
         internal bool JapaneseMaleVoice { get; set; }
         internal TestPromptMode GamePromptMode { get; set; } = TestPromptMode.Words;
@@ -73,6 +74,7 @@ namespace XRDiscovery.Vocabulary
                     StorageNotice = "Custom sets could not be loaded. Your saved file has been preserved. " + e.Message;
                     Debug.LogWarning(StorageNotice);
                 }
+                AudioPlayer = new VocabularyAudioPlayer(gameObject.AddComponent<AudioSource>());
                 browser = new SetBrowserController(this);
                 editor = new SetEditorController(this);
                 study = new StudyController(this);
@@ -103,8 +105,7 @@ namespace XRDiscovery.Vocabulary
             StopInitialPositioning();
             CancelRecenterCountdown();
             test?.Suspend();
-            test?.StopAudio();
-            study?.StopAudio();
+            AudioPlayer?.Stop();
             presenter.ClearObjects();
             Screen = screen;
             View.Clear(solid);
@@ -211,11 +212,12 @@ namespace XRDiscovery.Vocabulary
             StopInitialPositioning();
             CancelRecenterCountdown();
             test?.Suspend();
-            study?.StopAudio();
+            AudioPlayer?.Stop();
         }
 
         private void OnDestroy()
         {
+            AudioPlayer?.Stop();
             if (presenter != null && test != null) presenter.BoxSelected -= test.Answer;
             if (View != null && View.Keyboard != null && editor != null)
                 View.Keyboard.VisibilityChanged -= editor.SetKeyboardVisible;

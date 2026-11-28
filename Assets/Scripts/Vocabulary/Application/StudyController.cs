@@ -1,11 +1,9 @@
 using System.Collections.Generic;
-using UnityEngine;
 
 namespace XRDiscovery.Vocabulary
 {
     internal sealed class StudyController
     {
-        private static readonly int[] VoiceSpeedPercents = { 100, 75, 50 };
         private readonly VocabularyApp app;
         private readonly StudyScreen screen;
         private StudySession session;
@@ -13,37 +11,21 @@ namespace XRDiscovery.Vocabulary
         private System.Action back;
         private bool showJapaneseImmediately;
         private bool revealed;
-        private readonly AudioSource audio;
-        private AudioClip clip;
-        private int voiceSpeedIndex;
+        private int voiceSpeedPercent = 100;
         public int Index => session?.Index ?? 0;
 
         public StudyController(VocabularyApp app)
         {
             this.app = app;
             screen = new StudyScreen(app.View);
-            audio = app.gameObject.AddComponent<AudioSource>();
-            audio.playOnAwake = false;
-            audio.spatialBlend = 0;
-            audio.pitch = 1f;
         }
 
-        public void StopAudio() => audio.Stop();
-
-        private void LoadAudio()
-        {
-            StopAudio();
-            var speedFolder = voiceSpeedIndex == 0 ? string.Empty : VoiceSpeedPercents[voiceSpeedIndex] + "/";
-            clip = Resources.Load<AudioClip>("VocabularyAudio/" +
-                (app.JapaneseMaleVoice ? "Male/" : "Female/") + speedFolder + session.CurrentItemId);
-            audio.clip = clip;
-        }
+        private void LoadAudio() =>
+            app.AudioPlayer.Load(session.CurrentItemId, app.JapaneseMaleVoice, voiceSpeedPercent);
 
         private void PlayAudio()
         {
-            if (app.Screen != VocabularyScreen.Study || clip == null) return;
-            audio.Stop();
-            audio.Play();
+            if (app.Screen == VocabularyScreen.Study) app.AudioPlayer.Replay();
         }
 
         private void PlayAutomaticAudio()
@@ -91,7 +73,7 @@ namespace XRDiscovery.Vocabulary
         private void ToggleAudio()
         {
             app.JapaneseAudioEnabled = !app.JapaneseAudioEnabled;
-            StopAudio();
+            app.AudioPlayer.Stop();
             RefreshControls();
             PlayAutomaticAudio();
         }
@@ -106,7 +88,7 @@ namespace XRDiscovery.Vocabulary
 
         private void ToggleVoiceSpeed()
         {
-            voiceSpeedIndex = (voiceSpeedIndex + 1) % VoiceSpeedPercents.Length;
+            voiceSpeedPercent = VocabularyAudioPlayer.NextSpeed(voiceSpeedPercent);
             LoadAudio();
             RefreshControls();
             PlayAutomaticAudio();
@@ -116,7 +98,7 @@ namespace XRDiscovery.Vocabulary
         {
             screen.Update(name, session.Index, session.ItemIds.Count, app.Library.Get(session.CurrentItemId),
                 showJapaneseImmediately, revealed, app.JapaneseAudioEnabled, app.JapaneseMaleVoice,
-                VoiceSpeedPercents[voiceSpeedIndex], clip != null);
+                voiceSpeedPercent, app.AudioPlayer.HasRecording);
         }
 
         private void Show()
@@ -134,7 +116,7 @@ namespace XRDiscovery.Vocabulary
         {
             var entry = app.Library.Get(session.CurrentItemId);
             screen.Draw(name, session.Index, session.ItemIds.Count, entry, showJapaneseImmediately, revealed,
-                app.JapaneseAudioEnabled, app.JapaneseMaleVoice, VoiceSpeedPercents[voiceSpeedIndex], clip != null,
+                app.JapaneseAudioEnabled, app.JapaneseMaleVoice, voiceSpeedPercent, app.AudioPlayer.HasRecording,
                 back, Move, app.Recenter, ToggleImmediate, ToggleReveal, ToggleAudio, ToggleVoice,
                 ToggleVoiceSpeed, PlayAudio);
         }

@@ -21,12 +21,12 @@ namespace XRDiscovery.Vocabulary
         private IEnumerator Animate(Renderer shell, MaterialPropertyBlock tint, Color color, bool correct)
         {
             // Let the player see the intact box change color before the cracks open.
-            yield return new WaitForSecondsRealtime(.14f);
+            yield return new WaitForSecondsRealtime(VocabularyFeedbackTiming.TintSeconds);
             GetComponent<MeshFilter>().sharedMesh = shards;
             shell.sharedMaterial = glass;
             tint.SetColor(BaseColor, color);
             tint.SetFloat(Burst, correct ? 1f : 0f);
-            float duration = correct ? .80f : .65f;
+            float duration = VocabularyFeedbackTiming.ShatterSeconds(correct);
             float start = Time.unscaledTime;
             float progress;
             do

@@ -347,12 +347,7 @@ namespace XRDiscovery.Vocabulary
             var button = rect.gameObject.AddComponent<UnityEngine.UI.Button>();
             button.targetGraphic = image;
             button.navigation = new UnityEngine.UI.Navigation { mode = UnityEngine.UI.Navigation.Mode.None };
-            var colors = button.colors;
-            colors.normalColor = accent ? VocabularyView.Accent : VocabularyView.Secondary;
-            colors.highlightedColor = VocabularyView.Highlight;
-            colors.pressedColor = new Color32(16, 38, 69, 255);
-            colors.selectedColor = VocabularyView.Highlight;
-            colors.disabledColor = new Color32(139, 151, 161, 210);
+            var colors = VocabularyUiTheme.ButtonColors(button.colors, accent);
             colors.fadeDuration = 0.08f;
             button.colors = colors;
             button.onClick.AddListener(callback);

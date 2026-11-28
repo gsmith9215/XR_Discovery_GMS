@@ -72,7 +72,7 @@ namespace XRDiscovery.Vocabulary
                 () => { app.JapaneseMaleVoice = !app.JapaneseMaleVoice; UpdateStudyOptions(); },
                 app.GamePromptMode, app.GameVoiceSpeedPercent,
                 () => { app.GamePromptMode = (TestPromptMode)(((int)app.GamePromptMode + 1) % 3); UpdateGameOptions(); },
-                () => { app.GameVoiceSpeedPercent = app.GameVoiceSpeedPercent == 100 ? 75 : app.GameVoiceSpeedPercent == 75 ? 50 : 100; UpdateGameOptions(); },
+                () => { app.GameVoiceSpeedPercent = VocabularyAudioPlayer.NextSpeed(app.GameVoiceSpeedPercent); UpdateGameOptions(); },
                 () => { app.JapaneseMaleVoice = !app.JapaneseMaleVoice; UpdateGameOptions(); },
                 () => Browse(purpose, false),
                 () => app.EditSet(choice.Id, choice.Name, choice.Items),
